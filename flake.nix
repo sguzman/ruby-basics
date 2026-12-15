@@ -67,6 +67,11 @@
 
               mkdir -p "$GEM_HOME"
               echo "Ruby playground ready ($(ruby -v))"
+
+              # Replace the temporary bash shell with interactive fish
+              if [[ $- == *i* ]]; then
+                exec ${pkgs.fish}/bin/fish -C "starship init fish | source"
+              fi
             '';
           };
         }
