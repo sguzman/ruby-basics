@@ -50,6 +50,8 @@
           repoHelpers = [
             pkgs.nix-output-monitor
             pkgs.git
+            pkgs.fish
+            pkgs.starship
           ];
         in
         {
