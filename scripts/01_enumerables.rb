@@ -12,8 +12,16 @@ counts = words
 puts counts.join(", ")
 
 # Lazy infinite sequence: first 5 primes whose square ends in 9
-require "prime"
-special_primes = Prime
+primes = Enumerator.new do |yielder|
+  n = 2
+  loop do
+    is_prime = (2..Integer.sqrt(n)).none? { |d| (n % d).zero? }
+    yielder << n if is_prime
+    n += 1
+  end
+end
+
+special_primes = primes
                  .lazy
                  .select { |p| (p**2) % 10 == 9 }
                  .first(5)
