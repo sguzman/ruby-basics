@@ -61,7 +61,6 @@
             # Isolate local gems inside the repo so they don't pollute ~/.gem or conflict across projects
             shellHook = ''
               export GEM_HOME="$PWD/.gem"
-              export GEM_PATH="$GEM_HOME"
               export PATH="$GEM_HOME/bin:$PATH"
               export BUNDLE_PATH="$PWD/vendor/bundle"
 
