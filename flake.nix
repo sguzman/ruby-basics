@@ -88,22 +88,49 @@
               echo "Run this launcher from the ruby-basics project directory." >&2
               exit 1
             fi
+            if [ "$#" -eq 0 ]; then
+              set -- .
+            fi
 
-            # Run from the checkout so GEM_HOME and BUNDLE_PATH belong to this project.
-            # The user may select plain or mesa for other machines.
             case "''${RSCODE_GPU_WRAPPER:-nvidia}" in
               nvidia)
-                exec nix develop . --command nix run --impure \
-                  github:nix-community/nixGL#nixVulkanNvidia -- \
-                  ${editor} --verbose "''${@:-.}"
+                # Read the host driver version before evaluating Nix. The build
+                # sandbox may not expose /proc/driver/nvidia/version.
+                if ! command -v nvidia-smi >/dev/null; then
+                  echo "nvidia-smi was not found. Set RSCODE_GPU_WRAPPER=mesa or none if appropriate." >&2
+                  exit 1
+                fi
+                driver_output="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader)"
+                IFS= read -r RSCODE_NVIDIA_VERSION <<< "$driver_output"
+                if [[ ! "$RSCODE_NVIDIA_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+                  echo "Could not determine the NVIDIA driver version." >&2
+                  exit 1
+                fi
+                export RSCODE_NVIDIA_VERSION
+                wrapper="$(nix build --impure --no-link --print-out-paths --expr '
+                  let
+                    gl = builtins.getFlake "github:nix-community/nixGL/4306ae1d15adf3d386f1462b330d4f2648404711";
+                    pkgs = import gl.inputs.nixpkgs {
+                      system = builtins.currentSystem;
+                      config.allowUnfree = true;
+                    };
+                    wrappers = import (gl.outPath + "/default.nix") {
+                      inherit pkgs;
+                      nvidiaVersion = builtins.getEnv "RSCODE_NVIDIA_VERSION";
+                      enable32bits = false;
+                      enableIntelX86Extensions = false;
+                    };
+                  in wrappers.nixVulkanNvidia
+                ')"
+                exec nix develop . --command "$wrapper/bin/nixVulkanNvidia-$RSCODE_NVIDIA_VERSION" ${editor} --verbose "$@"
                 ;;
               mesa)
                 exec nix develop . --command nix run \
                   github:nix-community/nixGL#nixVulkanIntel -- \
-                  ${editor} --verbose "''${@:-.}"
+                  ${editor} --verbose "$@"
                 ;;
               none)
-                exec nix develop . --command ${editor} --verbose "''${@:-.}"
+                exec nix develop . --command ${editor} --verbose "$@"
                 ;;
               *)
                 echo "RSCODE_GPU_WRAPPER must be nvidia, mesa, or none." >&2
