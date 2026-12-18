@@ -67,11 +67,8 @@
               export BUNDLE_PATH="$PWD/vendor/bundle"
 
               mkdir -p "$GEM_HOME"
-              echo "Ruby playground ready ($(ruby -v))"
-
-              # Replace the temporary bash shell with interactive fish
               if [[ $- == *i* ]]; then
-                exec ${pkgs.fish}/bin/fish -C "starship init fish | source"
+                echo "Ruby playground ready ($(ruby -v))"
               fi
             '';
           };
@@ -83,7 +80,7 @@
           pkgs = nixpkgs.legacyPackages.${system};
           editor = "${rscode.packages.${system}.default}/lib/rscode/rscode";
           launcher = pkgs.writeShellScript "ruby-basics-rscode" ''
-            set -eu
+            set -euo pipefail
             if [ ! -f ./flake.nix ]; then
               echo "Run this launcher from the ruby-basics project directory." >&2
               exit 1
@@ -91,6 +88,26 @@
             if [ "$#" -eq 0 ]; then
               set -- .
             fi
+
+            # Keep this workspace independent of any hidden RSCode instance.
+            # Reuse the normal extension directory so Ruby LSP remains available.
+            profile="''${XDG_STATE_HOME:-$HOME/.local/state}/ruby-basics/rscode"
+            extensions="$HOME/.rscode/extensions"
+            mkdir -p "$profile" "$extensions"
+            log="$profile/launcher.log"
+            project_args=("$@")
+            launch_editor() {
+              echo "Starting RSCode with profile $profile"
+              echo "Startup log: $log"
+              if nix develop . --command "$@" --user-data-dir "$profile" \
+                --extensions-dir "$extensions" "''${project_args[@]}" 2>&1 | ${pkgs.coreutils}/bin/tee "$log"; then
+                echo "RSCode exited successfully."
+              else
+                status=$?
+                echo "RSCode exited with status $status. See $log" >&2
+                return "$status"
+              fi
+            }
 
             case "''${RSCODE_GPU_WRAPPER:-nvidia}" in
               nvidia)
@@ -131,16 +148,14 @@
                   egl_env+=( "__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json" )
                 fi
                 export RUST_BACKTRACE="''${RUST_BACKTRACE:-1}"
-                exec nix develop . --command "$wrapper/bin/nixVulkanNvidia-$RSCODE_NVIDIA_VERSION" \
-                  ${pkgs.coreutils}/bin/env "''${egl_env[@]}" ${editor} "$@"
+                launch_editor "$wrapper/bin/nixVulkanNvidia-$RSCODE_NVIDIA_VERSION" \
+                  ${pkgs.coreutils}/bin/env "''${egl_env[@]}" ${editor}
                 ;;
               mesa)
-                exec nix develop . --command nix run \
-                  github:nix-community/nixGL#nixVulkanIntel -- \
-                  ${editor} "$@"
+                launch_editor nix run github:nix-community/nixGL#nixVulkanIntel -- ${editor}
                 ;;
               none)
-                exec nix develop . --command ${editor} "$@"
+                launch_editor ${editor}
                 ;;
               *)
                 echo "RSCODE_GPU_WRAPPER must be nvidia, mesa, or none." >&2
