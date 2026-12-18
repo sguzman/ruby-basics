@@ -27,13 +27,6 @@
             pkgs.bundix
           ];
 
-          # LSP, formatting, and interactive REPL tools
-          rubyDevTools = [
-            pkgs.ruby-lsp
-            pkgs.solargraph
-            pkgs.rubocop
-          ];
-
           # Native C/C++ build dependencies required when compiling gems (e.g., nokogiri, pg, sqlite3, ffi)
           nativeBuildDeps = [
             pkgs.pkg-config
@@ -58,7 +51,7 @@
         in
         {
           default = pkgs.mkShell {
-            packages = rubyCore ++ rubyDevTools ++ nativeBuildDeps ++ repoHelpers;
+            packages = rubyCore ++ nativeBuildDeps ++ repoHelpers;
 
             # Isolate local gems inside the repo so they don't pollute ~/.gem or conflict across projects
             shellHook = ''
@@ -95,6 +88,10 @@
             extensions="$HOME/.rscode/extensions"
             mkdir -p "$profile" "$extensions"
             log="$profile/launcher.log"
+            # Prepare the project bundle before the Ruby LSP extension starts.
+            if [ ! -f Gemfile.lock ] || ! nix develop . --command bundle check >/dev/null 2>&1; then
+              nix develop . --command bundle install
+            fi
             project_args=("$@")
             launch_editor() {
               echo "Starting RSCode with profile $profile"

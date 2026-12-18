@@ -33,10 +33,20 @@ For a Mesa GPU use `RSCODE_GPU_WRAPPER=mesa nix run .#rscode`. On NixOS,
 or when a graphics wrapper is already configured, use
 `RSCODE_GPU_WRAPPER=none nix run .#rscode`.
 
-Open the project folder and a Ruby file. If Ruby LSP still hangs, inspect
-the Ruby LSP and Extension Host channels in View > Output. Launching the editor
-inside the shell makes the project's Ruby environment available at startup,
-but it does not guarantee extension compatibility with RSCode.
+The launcher prepares the project's Bundler dependencies before starting the
+editor. The first launch needs access to RubyGems and creates `Gemfile.lock`.
+Commit the generated lockfile to keep dependency versions consistent.
+
+The editor inherits the Nix shell's Ruby and Bundler environment. The workspace
+sets Ruby LSP's version manager to `none`, so the Nix environment selector is
+unnecessary for this launch method. Install the Shopify Ruby LSP extension if
+it is not already installed, then open a Ruby file.
+
+Use the default build task (Ctrl+Shift+B) to run the current Ruby file. Run and
+Debug provides a current-file debugger configuration using Ruby LSP. If the
+extension reports that it cannot find the workspace URI, check the Ruby LSP
+and Extension Host output channels. RSCode's extension API compatibility can
+also affect this feature.
 
 ## Play and test
 
