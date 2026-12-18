@@ -78,12 +78,45 @@
         }
       );
 
-      apps = forAllSystems (system: {
-        rscode = {
-          type = "app";
-          program = "${rscode.packages.${system}.default}/bin/rscode";
-        };
-      });
+      apps = forAllSystems (system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          editor = "${rscode.packages.${system}.default}/bin/rscode";
+          launcher = pkgs.writeShellScript "ruby-basics-rscode" ''
+            set -eu
+            if [ ! -f ./flake.nix ]; then
+              echo "Run this launcher from the ruby-basics project directory." >&2
+              exit 1
+            fi
+
+            # Run from the checkout so GEM_HOME and BUNDLE_PATH belong to this project.
+            # The user may select plain or mesa for other machines.
+            case "''${RSCODE_GPU_WRAPPER:-nvidia}" in
+              nvidia)
+                exec nix develop . --command nix run --impure \
+                  github:nix-community/nixGL#nixVulkanNvidia -- \
+                  ${editor} --verbose "''${@:-.}"
+                ;;
+              mesa)
+                exec nix develop . --command nix run \
+                  github:nix-community/nixGL#nixVulkanIntel -- \
+                  ${editor} --verbose "''${@:-.}"
+                ;;
+              none)
+                exec nix develop . --command ${editor} --verbose "''${@:-.}"
+                ;;
+              *)
+                echo "RSCODE_GPU_WRAPPER must be nvidia, mesa, or none." >&2
+                exit 2
+                ;;
+            esac
+          '';
+        in {
+          rscode = {
+            type = "app";
+            program = "${launcher}";
+          };
+        });
     };
 }
 
