@@ -12,10 +12,10 @@ nix run .#rscode
 
 The launcher starts RSCode in this project's development shell and uses
 nixGL's NVIDIA Vulkan wrapper for an EndeavourOS/NVIDIA setup. It retains
-startup output to help diagnose failures. The first run may download and build
-the wrapper; its automatic NVIDIA driver detection requires impure evaluation.
-The wrapper is fetched separately from nix-community/nixGL, so it is not pinned
-by this repository's flake.lock.
+startup output to help diagnose failures. The launcher reads the host driver version with `nvidia-smi` and passes it
+to a pinned nixGL revision. The first run may download and build the wrapper.
+This uses impure Nix evaluation to access the host driver version. The nixGL
+revision is pinned in `flake.nix` separately from `flake.lock`.
 
 For a Mesa GPU use `RSCODE_GPU_WRAPPER=mesa nix run .#rscode`. On NixOS,
 or when a graphics wrapper is already configured, use
