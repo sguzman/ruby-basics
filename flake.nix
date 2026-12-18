@@ -3,9 +3,10 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    rscode.url = "git+https://github.com/rokartur/rscode.git";
   };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, rscode }:
     let
       supportedSystems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
@@ -14,6 +15,7 @@
       devShells = forAllSystems (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          rscodePkg = rscode.packages.${system}.default;
 
           # Pin a specific Ruby version (e.g., pkgs.ruby_3_3 or pkgs.ruby_3_4) or use default pkgs.ruby
           rubyPkg = pkgs.ruby;
@@ -30,7 +32,6 @@
             pkgs.ruby-lsp
             pkgs.solargraph
             pkgs.rubocop
-            pkgs.pry
           ];
 
           # Native C/C++ build dependencies required when compiling gems (e.g., nokogiri, pg, sqlite3, ffi)
@@ -52,6 +53,7 @@
             pkgs.git
             pkgs.fish
             pkgs.starship
+            rscodePkg
           ];
         in
         {
@@ -75,6 +77,13 @@
           };
         }
       );
+
+      apps = forAllSystems (system: {
+        rscode = {
+          type = "app";
+          program = "${rscode.packages.${system}.default}/bin/rscode";
+        };
+      });
     };
 }
 
