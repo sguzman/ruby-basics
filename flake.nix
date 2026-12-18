@@ -81,7 +81,7 @@
       apps = forAllSystems (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          editor = "${rscode.packages.${system}.default}/bin/rscode";
+          editor = "${rscode.packages.${system}.default}/lib/rscode/rscode";
           launcher = pkgs.writeShellScript "ruby-basics-rscode" ''
             set -eu
             if [ ! -f ./flake.nix ]; then
@@ -122,15 +122,25 @@
                     };
                   in wrappers.nixVulkanNvidia
                 ')"
-                exec nix develop . --command "$wrapper/bin/nixVulkanNvidia-$RSCODE_NVIDIA_VERSION" ${editor} --verbose "$@"
+                # RSCode's CLI can hide a failed GUI child. Start the packaged
+                # GUI directly so its errors and exit status remain visible.
+                # Some NVIDIA systems crash while probing the NVIDIA EGL vendor.
+                # Use Mesa for EGL probing when the host provides its vendor file.
+                egl_env=()
+                if [ -r /usr/share/glvnd/egl_vendor.d/50_mesa.json ]; then
+                  egl_env+=( "__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json" )
+                fi
+                export RUST_BACKTRACE="''${RUST_BACKTRACE:-1}"
+                exec nix develop . --command "$wrapper/bin/nixVulkanNvidia-$RSCODE_NVIDIA_VERSION" \
+                  ${pkgs.coreutils}/bin/env "''${egl_env[@]}" ${editor} "$@"
                 ;;
               mesa)
                 exec nix develop . --command nix run \
                   github:nix-community/nixGL#nixVulkanIntel -- \
-                  ${editor} --verbose "$@"
+                  ${editor} "$@"
                 ;;
               none)
-                exec nix develop . --command ${editor} --verbose "$@"
+                exec nix develop . --command ${editor} "$@"
                 ;;
               *)
                 echo "RSCODE_GPU_WRAPPER must be nvidia, mesa, or none." >&2
