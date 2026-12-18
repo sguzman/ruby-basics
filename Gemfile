@@ -9,3 +9,5 @@ group :development do
   gem "rubocop", "~> 1.0", require: false
   gem "debug", "~> 1.0", require: false
 end
+
+gem "colorize", "~> 1.1"
