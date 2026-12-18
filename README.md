@@ -23,6 +23,12 @@ NVIDIA it selects the host Mesa EGL vendor file when available, following a
 Vulkan remains configured for NVIDIA. If the Mesa file is absent, the launcher
 leaves EGL selection to nixGL.
 
+The launcher uses a separate persistent editor profile under
+`$XDG_STATE_HOME/ruby-basics/rscode` (default `~/.local/state/ruby-basics/rscode`)
+to avoid forwarding to an invisible existing window. It shares extensions from
+`~/.rscode/extensions`. Startup output is saved in `launcher.log` in the profile.
+The profile has its own editor settings.
+
 For a Mesa GPU use `RSCODE_GPU_WRAPPER=mesa nix run .#rscode`. On NixOS,
 or when a graphics wrapper is already configured, use
 `RSCODE_GPU_WRAPPER=none nix run .#rscode`.
