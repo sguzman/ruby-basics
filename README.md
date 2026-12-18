@@ -17,6 +17,12 @@ to a pinned nixGL revision. The first run may download and build the wrapper.
 This uses impure Nix evaluation to access the host driver version. The nixGL
 revision is pinned in `flake.nix` separately from `flake.lock`.
 
+The launcher starts the packaged GUI directly to expose startup errors. On
+NVIDIA it selects the host Mesa EGL vendor file when available, following a
+[workaround reported for RSCode startup crashes](https://github.com/rokartur/rscode/issues/1089).
+Vulkan remains configured for NVIDIA. If the Mesa file is absent, the launcher
+leaves EGL selection to nixGL.
+
 For a Mesa GPU use `RSCODE_GPU_WRAPPER=mesa nix run .#rscode`. On NixOS,
 or when a graphics wrapper is already configured, use
 `RSCODE_GPU_WRAPPER=none nix run .#rscode`.
